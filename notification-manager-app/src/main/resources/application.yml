@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: notification-manager
+  threads:
+    virtual:
+      enabled: true
+  config:
+    import: aws-secretsmanager:test/bycrafter/notification-manager
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: notification-manager
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+  mongodb:
+    uri: mongodb://${mongo_username}:${mongo_password}@localhost:27017/notification_db
+    representation:
+      uuid: standard
+
+notification-manager:
+  kafka:
+    consumer:
+      topic: notification-events
+      group-id: notification-manager
+
+mail:
+  username: ${sender_email}
+  password: ${sender_email_app_password}
+  host: smtp.gmail.com
+  port: 587
+
+server:
+  port: 8095
+
+logging:
+  level:
+    root: INFO
+    org:
+      springframework: INFO

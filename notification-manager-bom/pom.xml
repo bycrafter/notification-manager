@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.bycrafter</groupId>
+    <artifactId>notification-manager-bom</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>notification-manager-bom</name>
+    <description>Bill of Materials for notification-manager</description>
+
+    <properties>
+        <spring-cloud-aws-starter-secrets-manager.version>4.0.2</spring-cloud-aws-starter-secrets-manager.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Internal modules -->
+            <dependency>
+                <groupId>com.bycrafter</groupId>
+                <artifactId>notification-manager-data</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.bycrafter</groupId>
+                <artifactId>notification-manager-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.bycrafter</groupId>
+                <artifactId>notification-manager-consumer</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.awspring.cloud</groupId>
+                <artifactId>spring-cloud-aws-starter-secrets-manager</artifactId>
+                <version>${spring-cloud-aws-starter-secrets-manager.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

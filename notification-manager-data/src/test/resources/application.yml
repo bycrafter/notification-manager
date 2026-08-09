@@ -1,0 +1,10 @@
+spring:
+  mongodb:
+    representation:
+      uuid: standard
+
+de:
+  flapdoodle:
+    mongodb:
+      embedded:
+        version: 7.0.5
