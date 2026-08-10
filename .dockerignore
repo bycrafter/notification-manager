@@ -1,0 +1,12 @@
+**/target/classes
+**/target/generated-sources
+**/target/maven-status
+**/target/maven-archiver
+**/target/*.jar.original
+.git
+.idea
+.junie
+.mvn/wrapper
+*.log
+.env
+.env.*

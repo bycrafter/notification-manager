@@ -50,7 +50,5 @@ Thumbs.db
 # Local env
 .env
 .env.local
-application-local.yml
-application-local.properties
 
 .junie
