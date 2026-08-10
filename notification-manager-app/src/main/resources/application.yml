@@ -24,7 +24,7 @@ notification-manager:
       topic: notification-events
       group-id: notification-manager
   frontend:
-    slot-request-action-url-template: http://localhost:5173/slot-requests/token={token}
+    slot-request-action-url-template: http://localhost:5173/slot-requests/{token}
 
 mail:
   username: ${sender_email}
@@ -40,3 +40,9 @@ logging:
     root: INFO
     org:
       springframework: INFO
+
+google:
+  calendar:
+    client-id: ${client_id}
+    client-secret: ${client_secret}
+    refresh-token: ${refresh_token}

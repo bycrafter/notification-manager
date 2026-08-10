@@ -67,6 +67,17 @@ public class EmailTemplateRenderer {
                 + "</tr>";
     }
 
+    /**
+     * Builds a label/value detail row whose value is rendered as a clickable link,
+     * sharing the same layout as {@link #detailRow(String, String)}. The URL is
+     * escaped both as the {@code href} attribute and as the visible link text.
+     */
+    public String linkDetailRow(String label, String url) {
+        String safeUrl = escapeHtml(url);
+        String value = "<a href=\"" + safeUrl + "\" style=\"color:#2563EB; text-decoration:underline;\">" + safeUrl + "</a>";
+        return detailRow(label, value);
+    }
+
     public String formatLocation(String location) {
         return (location == null || location.isBlank()) ? "Online" : location;
     }

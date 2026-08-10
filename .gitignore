@@ -29,6 +29,10 @@ target/
 mvnw.cmd
 mvnw
 
+# Google service account credentials - never commit real secrets
+calendar-cred.json
+*-credentials.json
+
 # IDEs
 .idea/
 *.iml

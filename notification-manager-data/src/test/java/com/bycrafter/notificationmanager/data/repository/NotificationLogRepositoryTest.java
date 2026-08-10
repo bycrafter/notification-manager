@@ -75,4 +75,86 @@ class NotificationLogRepositoryTest {
                 .expectNextMatches(found -> found.getEventType().equals("CONFERENCE_CANCELLED"))
                 .verifyComplete();
     }
+
+    @Test
+    void givenMultipleCreatedLogsForConference_whenFindFirstByConferenceIdAndEventTypeAndStatusAndProviderEventIdNotNull_thenReturnsMostRecentSuccessfulCreatedLog() {
+        // given
+        String conferenceId = "conf-" + UUID.randomUUID();
+        NotificationLog olderCreatedLog = NotificationLog.builder()
+                .eventId(UUID.randomUUID())
+                .conferenceId(conferenceId)
+                .eventType("CONFERENCE_CREATED")
+                .recipientEmails(List.of("attendee@bycrafter.com"))
+                .subject("Conference Created")
+                .body("{}")
+                .status(NotificationStatus.SUCCESS)
+                .providerEventId("g-event-created-old")
+                .createdAt(LocalDateTime.now().minusHours(2))
+                .updatedAt(LocalDateTime.now().minusHours(2))
+                .build();
+        NotificationLog newerCreatedLog = NotificationLog.builder()
+                .eventId(UUID.randomUUID())
+                .conferenceId(conferenceId)
+                .eventType("CONFERENCE_CREATED")
+                .recipientEmails(List.of("attendee@bycrafter.com"))
+                .subject("Conference Created")
+                .body("{}")
+                .status(NotificationStatus.SUCCESS)
+                .providerEventId("g-event-created-new")
+                .createdAt(LocalDateTime.now().minusHours(1))
+                .updatedAt(LocalDateTime.now().minusHours(1))
+                .build();
+        NotificationLog updatedLog = NotificationLog.builder()
+                .eventId(UUID.randomUUID())
+                .conferenceId(conferenceId)
+                .eventType("CONFERENCE_UPDATED")
+                .recipientEmails(List.of("attendee@bycrafter.com"))
+                .subject("Conference Updated")
+                .body("{}")
+                .status(NotificationStatus.SUCCESS)
+                .providerEventId("g-event-updated")
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        // when / then - even though updatedLog is the most recent overall, the lookup must be
+        // restricted to the original CONFERENCE_CREATED/SUCCESS record for the conference.
+        StepVerifier.create(repository.saveAll(List.of(olderCreatedLog, newerCreatedLog, updatedLog))
+                        .then(repository.findFirstByConferenceIdAndEventTypeAndStatusAndProviderEventIdNotNullOrderByCreatedAtDesc(
+                                conferenceId, "CONFERENCE_CREATED", NotificationStatus.SUCCESS)))
+                .expectNextMatches(found -> found.getProviderEventId().equals("g-event-created-new"))
+                .verifyComplete();
+    }
+
+    @Test
+    void givenCreatedLogWithoutSuccessStatus_whenFindFirstByConferenceIdAndEventTypeAndStatusAndProviderEventIdNotNull_thenReturnsEmpty() {
+        // given
+        String conferenceId = "conf-" + UUID.randomUUID();
+        NotificationLog failedCreatedLog = NotificationLog.builder()
+                .eventId(UUID.randomUUID())
+                .conferenceId(conferenceId)
+                .eventType("CONFERENCE_CREATED")
+                .recipientEmails(List.of("attendee@bycrafter.com"))
+                .subject("Conference Created")
+                .body("{}")
+                .status(NotificationStatus.FAILED)
+                .providerEventId("g-event-created")
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        // when / then
+        StepVerifier.create(repository.save(failedCreatedLog)
+                        .then(repository.findFirstByConferenceIdAndEventTypeAndStatusAndProviderEventIdNotNullOrderByCreatedAtDesc(
+                                conferenceId, "CONFERENCE_CREATED", NotificationStatus.SUCCESS)))
+                .verifyComplete();
+    }
+
+    @Test
+    void givenNoLogsForConference_whenFindFirstByConferenceIdAndEventTypeAndStatusAndProviderEventIdNotNull_thenReturnsEmpty() {
+        // when / then
+        StepVerifier.create(repository.findFirstByConferenceIdAndEventTypeAndStatusAndProviderEventIdNotNullOrderByCreatedAtDesc(
+                        "unknown-conference", "CONFERENCE_CREATED", NotificationStatus.SUCCESS))
+                .verifyComplete();
+    }
 }

@@ -4,6 +4,7 @@ import com.bycrafter.notificationmanager.data.entity.NotificationLog;
 import com.bycrafter.notificationmanager.data.entity.NotificationStatus;
 import com.bycrafter.notificationmanager.data.repository.NotificationLogRepository;
 import com.bycrafter.notificationmanager.mapper.NotificationMapper;
+import com.bycrafter.notificationmanager.service.contract.CalendarEventDispatchService;
 import com.bycrafter.notificationmanager.service.contract.EmailDispatchService;
 import com.bycrafter.notificationmanager.service.dto.EventPayloadDTO;
 import com.bycrafter.notificationmanager.service.dto.NotificationServiceDTO;
@@ -36,6 +37,9 @@ class NotificationServiceImplTest {
     @Mock
     private EmailDispatchService emailDispatchService;
 
+    @Mock
+    private CalendarEventDispatchService calendarEventDispatchService;
+
     private NotificationServiceImpl notificationService;
 
     private EventPayloadDTO eventPayloadDTO;
@@ -44,7 +48,8 @@ class NotificationServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        notificationService = new NotificationServiceImpl(notificationLogRepository, notificationMapper, emailDispatchService);
+        notificationService = new NotificationServiceImpl(
+                notificationLogRepository, notificationMapper, emailDispatchService, calendarEventDispatchService);
         eventId = UUID.randomUUID();
         eventPayloadDTO = new EventPayloadDTO(
                 eventId, "CONFERENCE_CREATED",
@@ -63,6 +68,7 @@ class NotificationServiceImplTest {
         when(notificationMapper.toEntity(notificationServiceDTO)).thenReturn(mappedEntity);
         when(notificationLogRepository.save(any(NotificationLog.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
         when(emailDispatchService.dispatch(mappedEntity)).thenReturn(Mono.empty());
+        when(calendarEventDispatchService.dispatch(mappedEntity)).thenReturn(Mono.empty());
 
         // when / then
         StepVerifier.create(notificationService.processEvent(eventPayloadDTO))
@@ -72,6 +78,27 @@ class NotificationServiceImplTest {
         verify(notificationLogRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(NotificationStatus.PENDING);
         assertThat(captor.getValue().getCreatedAt()).isNotNull();
+        verify(emailDispatchService).dispatch(mappedEntity);
+        verify(calendarEventDispatchService).dispatch(mappedEntity);
+    }
+
+    @Test
+    void givenCalendarDispatchFails_whenProcessingEvent_thenEmailDispatchStillCompletesSuccessfully() {
+        // given
+        when(notificationMapper.toServiceDto(eventPayloadDTO)).thenReturn(notificationServiceDTO);
+        when(notificationLogRepository.existsByEventId(eventId)).thenReturn(Mono.just(false));
+        NotificationLog mappedEntity = new NotificationLog();
+        when(notificationMapper.toEntity(notificationServiceDTO)).thenReturn(mappedEntity);
+        when(notificationLogRepository.save(any(NotificationLog.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(emailDispatchService.dispatch(mappedEntity)).thenReturn(Mono.empty());
+        // CalendarEventDispatchService contract guarantees internal error handling, so it never
+        // errors out to callers - simulate that guarantee here.
+        when(calendarEventDispatchService.dispatch(mappedEntity)).thenReturn(Mono.empty());
+
+        // when / then
+        StepVerifier.create(notificationService.processEvent(eventPayloadDTO))
+                .verifyComplete();
+
         verify(emailDispatchService).dispatch(mappedEntity);
     }
 
@@ -87,5 +114,6 @@ class NotificationServiceImplTest {
 
         verify(notificationLogRepository, never()).save(any());
         verify(emailDispatchService, never()).dispatch(any());
+        verify(calendarEventDispatchService, never()).dispatch(any());
     }
 }

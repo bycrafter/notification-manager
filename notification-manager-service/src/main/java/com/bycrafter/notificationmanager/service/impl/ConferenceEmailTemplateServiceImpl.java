@@ -36,9 +36,15 @@ public class ConferenceEmailTemplateServiceImpl implements EmailTemplateService 
         String location = stringValue(body.get("location"));
         String formattedStartTime = emailTemplateRenderer.formatEpochMillis(body.get("startTime"));
         String formattedEndTime = emailTemplateRenderer.formatEpochMillis(body.get("endTime"));
+        String joinLink = stringValue(body.get("virtualProviderJoinLink"));
 
-        String htmlBody = buildConferenceEventBody(title, location, formattedStartTime, formattedEndTime);
         String eventType = notificationLog.getEventType();
+        boolean includeJoinLink = joinLink != null && !joinLink.isBlank()
+                && (NotificationEventType.CONFERENCE_CREATED.name().equals(eventType)
+                        || NotificationEventType.CONFERENCE_UPDATED.name().equals(eventType));
+
+        String htmlBody = buildConferenceEventBody(title, location, formattedStartTime, formattedEndTime,
+                includeJoinLink ? joinLink : null);
         if (NotificationEventType.CONFERENCE_CANCELLED.name().equals(eventType)) {
             htmlBody = CANCELLED_BANNER + htmlBody;
         }
@@ -57,7 +63,7 @@ public class ConferenceEmailTemplateServiceImpl implements EmailTemplateService 
                 NotificationEventType.CONFERENCE_CANCELLED);
     }
 
-    private String buildConferenceEventBody(String title, String location, String formattedStartTime, String formattedEndTime) {
+    private String buildConferenceEventBody(String title, String location, String formattedStartTime, String formattedEndTime, String joinLink) {
         String safeTitle = emailTemplateRenderer.escapeHtml(title);
         String safeLocation = emailTemplateRenderer.escapeHtml(emailTemplateRenderer.formatLocation(location));
 
@@ -66,6 +72,7 @@ public class ConferenceEmailTemplateServiceImpl implements EmailTemplateService 
                 + emailTemplateRenderer.detailRow("Start Time", formattedStartTime)
                 + emailTemplateRenderer.detailRow("End Time", formattedEndTime)
                 + emailTemplateRenderer.detailRow("Location", safeLocation)
+                + (joinLink == null ? "" : emailTemplateRenderer.linkDetailRow("Join Link", joinLink))
                 + "</table>";
     }
 
