@@ -27,6 +27,7 @@ public class NotificationEventConsumer {
             groupId = "${notification-manager.kafka.consumer.group-id:notification-manager}"
     )
     public void onMessage(String payload) {
+        log.info("Received notification event payload: {}", payload);
         try {
             EventPayloadDTO eventPayloadDTO = objectMapper.readValue(payload, EventPayloadDTO.class);
             notificationService.processEvent(eventPayloadDTO)

@@ -23,6 +23,8 @@ notification-manager:
     consumer:
       topic: notification-events
       group-id: notification-manager
+  frontend:
+    slot-request-action-url-template: http://localhost:5173/slot-requests/token={token}
 
 mail:
   username: ${sender_email}

@@ -4,7 +4,8 @@ import com.bycrafter.notificationmanager.config.MailSecretsConfig.MailSenderProp
 import com.bycrafter.notificationmanager.data.entity.NotificationLog;
 import com.bycrafter.notificationmanager.data.entity.NotificationStatus;
 import com.bycrafter.notificationmanager.data.repository.NotificationLogRepository;
-import com.bycrafter.notificationmanager.util.EmailTemplateService;
+import com.bycrafter.notificationmanager.service.factory.EmailTemplateServiceFactory;
+import com.bycrafter.notificationmanager.util.EmailTemplateRenderer;
 import com.bycrafter.notificationmanager.util.NotificationBodyConverter;
 import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
@@ -49,8 +50,20 @@ class EmailDispatchServiceImplTest {
 
         MailSenderProperties mailSenderProperties = new MailSenderProperties("notifier@bycrafter.com");
 
+        EmailTemplateRenderer emailTemplateRenderer = new EmailTemplateRenderer();
+        NotificationBodyConverter notificationBodyConverter = new NotificationBodyConverter(new tools.jackson.databind.ObjectMapper());
+        DefaultEmailTemplateServiceImpl defaultEmailTemplateService = new DefaultEmailTemplateServiceImpl(emailTemplateRenderer);
+        EmailTemplateServiceFactory emailTemplateServiceFactory = new EmailTemplateServiceFactory(
+                List.of(
+                        new UserAccountEmailTemplateServiceImpl(emailTemplateRenderer, notificationBodyConverter),
+                        new ConferenceEmailTemplateServiceImpl(emailTemplateRenderer, notificationBodyConverter),
+                        new SlotRequestEmailTemplateServiceImpl(emailTemplateRenderer, notificationBodyConverter,
+                                "http://localhost:5173/slot-requests/action?token={token}"),
+                        defaultEmailTemplateService),
+                defaultEmailTemplateService);
+
         emailDispatchService = new EmailDispatchServiceImpl(javaMailSender, mailSenderProperties, notificationLogRepository,
-                new EmailTemplateService(), new NotificationBodyConverter(new tools.jackson.databind.ObjectMapper()));
+                emailTemplateServiceFactory);
     }
 
     @Test
@@ -179,6 +192,98 @@ class EmailDispatchServiceImplTest {
                 .contains("cancelled")
                 .doesNotContain("startTime")
                 .doesNotContain("1786392000000");
+        assertThat(notificationLog.getStatus()).isEqualTo(NotificationStatus.SUCCESS);
+    }
+
+    @Test
+    void givenSlotRequestCreatedEvent_whenDispatch_thenSendsFormattedDetailsWithActionLinkAndNoRawJson()
+            throws jakarta.mail.MessagingException, java.io.IOException {
+        // given
+        NotificationLog notificationLog = NotificationLog.builder()
+                .eventId(UUID.randomUUID())
+                .eventType("SLOT_REQUEST_CREATED")
+                .recipientEmails(List.of("organizer@bycrafter.com"))
+                .subject("New slot change request")
+                .body("{\"requesterUsername\":\"proysis\",\"conferenceId\":\"d2fb041c-132b-4386-a9dc-6aeb01706d81\","
+                        + "\"actionToken\":\"ohJy2NtbUKtt01tLuQXepknbkpXIXIvRaj6Sp9FnwFo\","
+                        + "\"slotRequestId\":\"9049857d-efb1-4d7e-b327-4457f1cff26c\","
+                        + "\"requestedStartTime\":1787166000000,\"justification\":\"asdqwad\","
+                        + "\"requestedEndTime\":1787342400000}")
+                .status(NotificationStatus.PENDING)
+                .build();
+        when(notificationLogRepository.save(any(NotificationLog.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        // when / then
+        StepVerifier.create(emailDispatchService.dispatch(notificationLog))
+                .verifyComplete();
+
+        assertThat(greenMail.getReceivedMessages()).hasSize(1);
+        String htmlContent = (String) greenMail.getReceivedMessages()[0].getContent();
+        assertThat(htmlContent)
+                .contains("proysis")
+                .contains("d2fb041c-132b-4386-a9dc-6aeb01706d81")
+                .contains("asdqwad")
+                .contains("href=\"http://localhost:5173/slot-requests/action?token=ohJy2NtbUKtt01tLuQXepknbkpXIXIvRaj6Sp9FnwFo\"")
+                .doesNotContain("requestedStartTime")
+                .doesNotContain("1787166000000");
+        assertThat(notificationLog.getStatus()).isEqualTo(NotificationStatus.SUCCESS);
+    }
+
+    @Test
+    void givenSlotRequestResolvedRejectedEvent_whenDispatch_thenSendsRejectionNoticeWithoutRawJson()
+            throws jakarta.mail.MessagingException, java.io.IOException {
+        // given
+        NotificationLog notificationLog = NotificationLog.builder()
+                .eventId(UUID.randomUUID())
+                .eventType("SLOT_REQUEST_RESOLVED")
+                .recipientEmails(List.of("21blackandwhite@gmail.com"))
+                .subject("Your slot change request has been resolved")
+                .body("{\"slotRequestId\":\"243391dc-513a-482f-a2e2-77f40cac6a92\",\"status\":\"REJECTED\","
+                        + "\"conferenceId\":\"d2fb041c-132b-4386-a9dc-6aeb01706d81\"}")
+                .status(NotificationStatus.PENDING)
+                .build();
+        when(notificationLogRepository.save(any(NotificationLog.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        // when / then
+        StepVerifier.create(emailDispatchService.dispatch(notificationLog))
+                .verifyComplete();
+
+        assertThat(greenMail.getReceivedMessages()).hasSize(1);
+        String htmlContent = (String) greenMail.getReceivedMessages()[0].getContent();
+        assertThat(htmlContent)
+                .contains("243391dc-513a-482f-a2e2-77f40cac6a92")
+                .contains("d2fb041c-132b-4386-a9dc-6aeb01706d81")
+                .contains("rejected")
+                .doesNotContain("slotRequestId");
+        assertThat(notificationLog.getStatus()).isEqualTo(NotificationStatus.SUCCESS);
+    }
+
+    @Test
+    void givenSlotRequestResolvedApprovedEvent_whenDispatch_thenSendsApprovalNoticeWithoutRawJson()
+            throws jakarta.mail.MessagingException, java.io.IOException {
+        // given
+        NotificationLog notificationLog = NotificationLog.builder()
+                .eventId(UUID.randomUUID())
+                .eventType("SLOT_REQUEST_RESOLVED")
+                .recipientEmails(List.of("organizer@bycrafter.com"))
+                .subject("Your slot change request has been resolved")
+                .body("{\"slotRequestId\":\"9049857d-efb1-4d7e-b327-4457f1cff26c\",\"status\":\"APPROVED\","
+                        + "\"conferenceId\":\"d2fb041c-132b-4386-a9dc-6aeb01706d81\"}")
+                .status(NotificationStatus.PENDING)
+                .build();
+        when(notificationLogRepository.save(any(NotificationLog.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        // when / then
+        StepVerifier.create(emailDispatchService.dispatch(notificationLog))
+                .verifyComplete();
+
+        assertThat(greenMail.getReceivedMessages()).hasSize(1);
+        String htmlContent = (String) greenMail.getReceivedMessages()[0].getContent();
+        assertThat(htmlContent)
+                .contains("9049857d-efb1-4d7e-b327-4457f1cff26c")
+                .contains("d2fb041c-132b-4386-a9dc-6aeb01706d81")
+                .contains("approved")
+                .doesNotContain("slotRequestId");
         assertThat(notificationLog.getStatus()).isEqualTo(NotificationStatus.SUCCESS);
     }
 
